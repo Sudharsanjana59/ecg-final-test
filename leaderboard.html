@@ -11,6 +11,7 @@
   <div class="topbar">
     <div class="brand"><span class="dot"></span> ECG PUZZLE GAME</div>
     <div class="hstack">
+      <span class="stat-pill" id="cloudStatusPill" style="display:none;"></span>
       <a class="btn btn-ghost" href="levels.html">← Levels</a>
       <button class="btn btn-ghost" id="logoutBtn">Sign out</button>
     </div>
@@ -75,7 +76,14 @@
     }
 
     render(); // instant paint from whatever is local
-    refreshFromCloud().then(render); // then reconcile with the shared cloud store, if configured
+    function showCloudStatus() {
+      if (!cloudEnabled()) return;
+      const pill = document.getElementById("cloudStatusPill");
+      const labels = { ok: "☁️ Synced", blocked: "⚠️ Cloud blocked (Firebase rules)", "not-found": "⚠️ Cloud URL not found", unreachable: "⚠️ Cloud unreachable", error: "⚠️ Cloud error" };
+      pill.textContent = labels[window.__ecgCloudStatus] || "☁️ …";
+      pill.style.display = "";
+    }
+    refreshFromCloud().then(() => { render(); showCloudStatus(); });
   }
 </script>
 </body>
