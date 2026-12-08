@@ -36,6 +36,9 @@
    FIREBASE
    ========================================================================= */
 
+/* >>> REPLACE the text between the quotes with the Realtime Database URL
+   from Firebase console > ecgrhythm > Build > Realtime Database > Data tab.
+   Example: "https://ecgrhythm-default-rtdb.firebaseio.com/" <<< */
 const CLOUD_DB_URL =
   "https://ecg-puzzle-game-default-rtdb.firebaseio.com/";
 
@@ -339,6 +342,22 @@ function cloudKeySafe(value) {
    FIREBASE GET
    ========================================================================= */
 
+
+/* Names the likely cause of a failed Firebase request and records
+   window.__ecgCloudStatus so pages can show a sync badge. */
+function explainCloudStatus(status) {
+  if (status === 401 || status === 403) {
+    console.warn("[ECG cloud sync] Firebase rejected the request (" + status + "). Security rules are locked/expired. Firebase console > Realtime Database > Rules: allow read/write on /leaderboard, /progress, /certificates, then Publish.");
+    window.__ecgCloudStatus = "blocked";
+  } else if (status === 404) {
+    console.warn("[ECG cloud sync] 404 from " + cloudBase() + ". CLOUD_DB_URL in common.js must match your Realtime Database URL exactly.");
+    window.__ecgCloudStatus = "not-found";
+  } else {
+    console.warn("[ECG cloud sync] Firebase request failed, status " + status);
+    window.__ecgCloudStatus = "error";
+  }
+}
+
 async function cloudGet(path) {
 
   if (!cloudEnabled()) {
@@ -355,22 +374,18 @@ async function cloudGet(path) {
 
     if (!res.ok) {
 
-      console.warn(
-        "Cloud GET failed:",
-        res.status
-      );
+      explainCloudStatus(res.status);
 
       return undefined;
     }
 
+    window.__ecgCloudStatus = "ok";
     return await res.json();
 
   } catch (e) {
 
-    console.warn(
-      "Cloud sync GET unavailable:",
-      e
-    );
+    console.warn("[ECG cloud sync] GET could not reach Firebase:", e);
+    window.__ecgCloudStatus = "unreachable";
 
     return undefined;
   }
@@ -389,7 +404,7 @@ async function cloudPut(path, value) {
 
   try {
 
-    await fetch(
+    const res = await fetch(
       cloudBase() +
       path +
       ".json",
@@ -405,6 +420,7 @@ async function cloudPut(path, value) {
         body: JSON.stringify(value)
       }
     );
+    if (!res.ok) { explainCloudStatus(res.status); } else { window.__ecgCloudStatus = "ok"; }
 
   } catch (e) {
 
@@ -428,7 +444,7 @@ async function cloudPost(path, value) {
 
   try {
 
-    await fetch(
+    const res = await fetch(
       cloudBase() +
       path +
       ".json",
@@ -444,6 +460,7 @@ async function cloudPost(path, value) {
         body: JSON.stringify(value)
       }
     );
+    if (!res.ok) { explainCloudStatus(res.status); } else { window.__ecgCloudStatus = "ok"; }
 
   } catch (e) {
 
@@ -1915,4 +1932,4 @@ function launchConfetti(
     () => wrap.remove(),
     3600
   );
-       }
+             }
